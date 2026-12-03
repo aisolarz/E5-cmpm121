@@ -12,17 +12,19 @@ import {
 export type Command =
   | { readonly kind: "move"; readonly direction: Direction }
   | { readonly kind: "restart" }
+  | { readonly kind: "undo" }
   | { readonly kind: "choose-level"; readonly level: number };
 
 export interface SessionState {
   /** Index into LEVELS. */
   readonly level: number;
   readonly puzzle: Puzzle;
+  readonly past: readonly Puzzle[];
 }
 
 export function startLevel(level: number): SessionState {
   const { name, rows } = LEVELS[level];
-  return { level, puzzle: parsePuzzle(name, rows) };
+  return { level, puzzle: parsePuzzle(name, rows), past: [] };
 }
 
 /**
@@ -34,7 +36,16 @@ export function update(state: SessionState, command: Command): SessionState {
     case "move": {
       if (isSolved(state.puzzle)) return state;
       const puzzle = move(state.puzzle, command.direction);
-      return puzzle === state.puzzle ? state : { ...state, puzzle };
+      if (puzzle === state.puzzle) return state;
+      const newPast = [...state.past, state.puzzle];
+      return { ...state, puzzle, past: newPast };
+    }
+    case "undo": {
+      if (state.past.length === 0) return state;
+      const lastIndex = state.past.length - 1;
+      const earlier = state.past[lastIndex];
+      const newPast = state.past.slice(0, lastIndex);
+      return { ...state, puzzle: earlier, past: newPast };
     }
     case "restart":
       return startLevel(state.level);
